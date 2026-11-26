@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description"
+        content="Explore stormwater runoff, drainage capacity and water storage during a constant rainfall event.">
+  <title>Stormwater Storage Calculator</title>
+
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #183344;
+      background: #eef3f6;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { margin: 0; }
+
+    header {
+      background: #123548;
+      color: white;
+      padding: 48px 24px;
+    }
+
+    header > div, main {
+      max-width: 1100px;
+      margin: auto;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 5vw, 3rem);
+      margin: 0 0 12px;
+    }
+
+    h2 { margin-top: 0; }
+
+    p { line-height: 1.6; }
+
+    header p {
+      max-width: 650px;
+      color: #d4e5ee;
+      margin-bottom: 0;
+    }
+
+    main { padding: 28px 20px 48px; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 350px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .panel {
+      background: white;
+      padding: 26px;
+      border: 1px solid #dce5eb;
+      border-radius: 14px;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin: 20px 0 7px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #8a9faa;
+      border-radius: 7px;
+      font: inherit;
+    }
+
+    input:focus-visible, button:focus-visible {
+      outline: 3px solid #168877;
+      outline-offset: 3px;
+    }
+
+    .help {
+      display: block;
+      margin-top: 6px;
+      color: #536974;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 24px;
+      padding: 14px;
+      border: 0;
+      border-radius: 7px;
+      background: #087866;
+      color: white;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover { background: #065e50; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      padding: 18px;
+      background: #f0f6f8;
+      border-radius: 9px;
+    }
+
+    .card span {
+      display: block;
+      font-size: 0.95rem;
+    }
+
+    .card strong {
+      display: block;
+      margin-top: 9px;
+      font-size: 1.65rem;
+    }
+
+    #status {
+      padding: 14px;
+      border-left: 4px solid #087866;
+      background: #edf8f4;
+    }
+
+    #status.warning {
+      border-color: #a44919;
+      background: #fff2e9;
+    }
+
+    #error { color: #a52626; }
+
+    figure { margin: 25px 0 0; }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    figcaption {
+      color: #536974;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 18px;
+    }
+
+    th, td {
+      padding: 12px 0;
+      border-bottom: 1px solid #dce5eb;
+      text-align: left;
+    }
+
+    th { font-weight: 500; }
+
+    td {
+      text-align: right;
+      padding-left: 12px;
+      white-space: nowrap;
+    }
+
+    .method { margin-top: 24px; }
+
+    .method li {
+      margin-bottom: 10px;
+      line-height: 1.6;
+    }
+
+    code {
+      background: #edf2f5;
+      padding: 3px 6px;
+      border-radius: 4px;
+    }
+
+    [hidden] { display: none !important; }
+
+    @media (max-width: 800px) {
+      .layout { grid-template-columns: 1fr; }
+      .panel { padding: 20px; }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div>
+      <h1>Stormwater Storage Calculator</h1>
+      <p>
+        Explore how rainfall, surface runoff and drain capacity
+        affect the amount of water a site needs to store.
+      </p>
+    </div>
+  </header>
+
+  <main>
+    <div class="layout">
+      <section class="panel">
+        <h2>Site and storm</h2>
+        <p>Change the example inputs, then calculate.</p>
+
+        <form id="calculator">
+          <label for="area">Site area (m²)</label>
+          <input id="area" type="number" min="0.01"
+                 step="any" value="1000" required>
+
+          <label for="coefficient">Runoff coefficient</label>
+          <input id="coefficient" type="number" min="0" max="1"
+                 step="any" value="0.8" required
+                 aria-describedby="coefficient-help">
+          <small class="help" id="coefficient-help">
+            Between 0 and 1. A value of 0.8 means 80% of rainfall
+            becomes runoff. Choose a value supported by your site data.
+          </small>
+
+          <label for="rain">Rainfall intensity (mm/hour)</label>
+          <input id="rain" type="number" min="0"
+                 step="any" value="30" required>
+
+          <label for="duration">Storm duration (minutes)</label>
+          <input id="duration" type="number" min="0.01"
+                 step="any" value="60" required>
+
+          <label for="outlet">Maximum drain discharge (litres/second)</label>
+          <input id="outlet" type="number" min="0"
+                 step="any" value="2" required>
+
+          <label for="capacity">Available storage (m³)</label>
+          <input id="capacity" type="number" min="0"
+                 step="any" value="20" required>
+
+          <button type="submit">Calculate storage</button>
+          <p id="error" role="alert" hidden></p>
+        </form>
+      </section>
+
+      <section class="panel" id="results" hidden>
+        <h2>Storm results</h2>
+
+        <div class="cards">
+          <div class="card">
+            <span>Runoff rate</span>
+            <strong id="inflow-result"></strong>
+          </div>
+
+          <div class="card">
+            <span>Required storage</span>
+            <strong id="required-result"></strong>
+          </div>
+
+          <div class="card">
+            <span>Stored at storm end</span>
+            <strong id="stored-result"></strong>
+          </div>
+
+          <div class="card">
+            <span>Overflow volume</span>
+            <strong id="overflow-result"></strong>
+          </div>
+        </div>
+
+        <p id="status" role="status"></p>
+
+        <figure>
+          <canvas id="chart" width="900" height="380"
+                  role="img"
+                  aria-label="Water stored during the storm. Summary values appear above and in the water balance table.">
+          </canvas>
+          <figcaption>
+            The blue line shows water stored during the storm.
+            The dashed orange line shows available storage capacity.
+          </figcaption>
+        </figure>
+
+        <table>
+          <caption>Water balance during the storm</caption>
+          <tbody>
+            <tr>
+              <th scope="row">Total runoff entering</th>
+              <td id="runoff-result"></td>
+            </tr>
+            <tr>
+              <th scope="row">Water discharged through drain</th>
+              <td id="discharged-result"></td>
+            </tr>
+            <tr>
+              <th scope="row">Water retained in storage</th>
+              <td id="balance-stored"></td>
+            </tr>
+            <tr>
+              <th scope="row">Water overflowing</th>
+              <td id="balance-overflow"></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p id="drain-time"></p>
+      </section>
+    </div>
+
+    <section class="panel method">
+      <h2>Calculation method and assumptions</h2>
+
+      <p>
+        This educational model represents one constant rainfall event.
+        Storage starts empty. Runoff reaches storage immediately.
+        The drain discharges up to the entered capacity whenever water
+        is available.
+      </p>
+
+      <ul>
+        <li>
+          Runoff rate in litres/second =
+          <code>area × runoff coefficient × rainfall / 3600</code>.
+        </li>
+        <li>
+          Required storage in m³ =
+          <code>max(0, runoff rate − drain capacity) × duration × 60 / 1000</code>.
+        </li>
+        <li>
+          Water exceeding the available storage is counted as overflow.
+          After the storm, remaining water drains at the entered rate.
+        </li>
+      </ul>
+
+      <p>
+        The model excludes travel time, changing rainfall intensity,
+        water-level-dependent outlet flow and downstream restrictions.
+        Surface losses are represented by the runoff coefficient.
+        Results describe the entered storm and assumptions. Detailed
+        drainage design needs site-specific rainfall, hydraulic modelling
+        and applicable design criteria.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("calculator");
+    const results = document.getElementById("results");
+    const error = document.getElementById("error");
+
+    function format(value) {
+      if (value !== 0 && (Math.abs(value) < 0.01 || Math.abs(value) >= 1e9)) {
+        return value.toExponential(2);
+      }
+
+      return value.toLocaleString("en-GB", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function display(id, value, unit) {
+      document.getElementById(id).textContent = `${format(value)} ${unit}`;
+    }
+
+    function calculate(area, coefficient, rain, duration, outlet, capacity) {
+      const inflow = area * coefficient * rain / 3600;
+      const runoff = inflow * duration * 60 / 1000;
+      const required = Math.max(0, inflow - outlet) * duration * 60 / 1000;
+      const stored = Math.min(required, capacity);
+      const overflow = Math.max(0, required - capacity);
+      const discharged = runoff - stored - overflow;
+
+      return { inflow, runoff, required, stored, overflow, discharged };
+    }
+
+    function drawChart(required, capacity, duration) {
+      const canvas = document.getElementById("chart");
+      const ctx = canvas.getContext("2d");
+      const left = 105;
+      const top = 45;
+      const width = 750;
+      const height = 260;
+      const scale = Math.max(Math.min(required, capacity), capacity, 1);
+
+      const x = fraction => left + fraction * width;
+      const y = volume => top + height - volume / scale * height;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.font = "18px sans-serif";
+
+      for (let tick = 0; tick <= 4; tick++) {
+        const fraction = tick / 4;
+
+        ctx.strokeStyle = "#dce5eb";
+        ctx.beginPath();
+        ctx.moveTo(left, y(scale * fraction));
+        ctx.lineTo(left + width, y(scale * fraction));
+        ctx.stroke();
+
+        ctx.fillStyle = "#415c6c";
+        ctx.textAlign = "right";
+        ctx.fillText(format(scale * fraction), left - 12, y(scale * fraction) + 6);
+
+        ctx.textAlign = "center";
+        ctx.fillText(format(duration * fraction), x(fraction), top + height + 28);
+      }
+
+      ctx.textAlign = "left";
+      ctx.fillText("Stored water (m³)", left, 25);
+      ctx.textAlign = "center";
+      ctx.fillText("Time since storm start (minutes)", left + width / 2, 365);
+
+      ctx.strokeStyle = "#b66120";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(x(0), y(capacity));
+      ctx.lineTo(x(1), y(capacity));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = "#146c9b";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x(0), y(0));
+
+      if (required > capacity) {
+        ctx.lineTo(x(capacity / required), y(capacity));
+      }
+
+      ctx.lineTo(x(1), y(Math.min(required, capacity)));
+      ctx.stroke();
+    }
+
+    function update(event) {
+      if (event) event.preventDefault();
+
+      error.hidden = true;
+      results.hidden = true;
+
+      if (!form.reportValidity()) return;
+
+      const ids = ["area", "coefficient", "rain", "duration", "outlet", "capacity"];
+      const values = ids.map(id => document.getElementById(id).valueAsNumber);
+
+      if (!values.every(Number.isFinite)) {
+        error.textContent = "Enter a finite number in every field.";
+        error.hidden = false;
+        return;
+      }
+
+      const [area, coefficient, rain, duration, outlet, capacity] = values;
+      const data = calculate(area, coefficient, rain, duration, outlet, capacity);
+
+      if (!Object.values(data).every(Number.isFinite)) {
+        error.textContent = "These values are too large to calculate. Use smaller inputs.";
+        error.hidden = false;
+        return;
+      }
+
+      display("inflow-result", data.inflow, "L/s");
+      display("required-result", data.required, "m³");
+      display("stored-result", data.stored, "m³");
+      display("overflow-result", data.overflow, "m³");
+      display("runoff-result", data.runoff, "m³");
+      display("discharged-result", data.discharged, "m³");
+      display("balance-stored", data.stored, "m³");
+      display("balance-overflow", data.overflow, "m³");
+
+      const status = document.getElementById("status");
+      status.classList.toggle("warning", data.overflow > 0);
+
+      if (data.overflow > 0) {
+        status.textContent =
+          `Storage is short by ${format(data.overflow)} m³ for this modelled storm.`;
+      } else {
+        status.textContent =
+          `Available storage covers this modelled storm, with ` +
+          `${format(capacity - data.required)} m³ spare.`;
+      }
+
+      const drainTime = document.getElementById("drain-time");
+
+      if (data.stored === 0) {
+        drainTime.textContent = "No water remains in storage at the end of the storm.";
+      } else if (outlet === 0) {
+        drainTime.textContent = "With zero drain discharge, stored water remains after the storm.";
+      } else {
+        const minutes = data.stored / outlet * (1000 / 60);
+        drainTime.textContent = Number.isFinite(minutes)
+          ? `Estimated time to empty after rainfall ends: ${format(minutes)} minutes.`
+          : "The emptying time exceeds the numerical range for these inputs.";
+      }
+
+      results.hidden = false;
+      drawChart(data.required, capacity, duration);
+    }
+
+    form.addEventListener("submit", update);
+
+    form.addEventListener("input", () => {
+      results.hidden = true;
+      error.hidden = true;
+    });
+
+    update();
+  </script>
+</body>
+</html>
